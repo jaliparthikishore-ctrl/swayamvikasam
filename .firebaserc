@@ -1,0 +1,8 @@
+{
+  "projects": {
+    "default": "public-issues-app",
+    "dev": "swayamvikasam-dev",
+    "qa": "swayamvikasam-qa",
+    "prod": "public-issues-app"
+  }
+}
