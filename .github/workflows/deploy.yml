@@ -2,7 +2,7 @@
 
 on:
   push:
-    branches: [dev, qa, main]
+    branches: [dev, qa]
     paths:
       - 'firebase.json'
       - 'firestore.rules'
