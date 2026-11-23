@@ -1,23 +1,29 @@
-
-
-rules_version = '2';
+﻿rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
-  
-  match /{document=**} {
-      allow read, write: if true;
+
+    // Dropdown values: signed-in users can read, nobody can change them from the app
+    match /dropdown_issues/{doc} {
+      allow read: if request.auth != null;
     }
-  // Allow anyone to read, create, update, and delete documents in the issues collection
-    match /issues/{document} {
-      allow read, write: if true;
-    }
-  // Allow read access to dropdown_issues for everyone (or authenticated users)
-    match /dropdown_issues/{document} {
-      allow read: if true; // Or change to 'if request.auth != null;' if using authentication
-    }
+
+    // A user can read and write only their own profile document
     match /users/{userId} {
-      // Allow users to read and write only their own user document
       allow read, write: if request.auth != null && request.auth.uid == userId;
     }
+
+    // Issues: create-only, and each user can read only their own
+    match /issues/{id} {
+      allow create: if request.auth != null && request.resource.data.user_id == request.auth.uid;
+      allow read: if request.auth != null && resource.data.user_id == request.auth.uid;
+    }
+
+    // Comments: same pattern as issues
+    match /comments/{id} {
+      allow create: if request.auth != null && request.resource.data.user_id == request.auth.uid;
+      allow read: if request.auth != null && resource.data.user_id == request.auth.uid;
+    }
+
+    // Media is not used yet, so it stays closed. Everything not listed above is denied.
   }
 }
