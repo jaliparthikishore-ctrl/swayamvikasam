@@ -2,28 +2,47 @@ rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
 
-    // Dropdown values: signed-in users can read, nobody can change them from the app
-    match /dropdown_issues/{doc} {
-      allow read: if request.auth != null;
+    // ---------- helpers ----------
+    function signedIn() {
+      return request.auth != null;
+    }
+    function myRole() {
+      return get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role;
+    }
+    function isUser()  { return signedIn() && myRole() == 'user'; }
+    function isStaff() { return signedIn() && myRole() in ['manager', 'supervisor']; }
+
+    function ownsIssue(issueId) {
+      return get(/databases/$(database)/documents/issues/$(issueId)).data.user_id == request.auth.uid;
     }
 
-    // A user can read and write only their own profile document
-    match /users/{userId} {
-      allow read, write: if request.auth != null && request.auth.uid == userId;
+    // ---------- issues ----------
+    match /issues/{issueId} {
+      // users: only their own; staff: all; admin: none
+      allow read:   if (isUser() && resource.data.user_id == request.auth.uid) || isStaff();
+      allow create: if isUser() && request.resource.data.user_id == request.auth.uid;
+
+      // staff may change only the status fields
+      allow update: if isStaff()
+        && request.resource.data.diff(resource.data).affectedKeys()
+             .hasOnly(['status', 'updated_at', 'updated_by']);
+      allow delete: if false;
+
+      // ---------- comments (subcollection) ----------
+      match /comments/{commentId} {
+        allow read:   if (isUser() && ownsIssue(issueId)) || isStaff();
+        allow create: if (isStaff() || (isUser() && ownsIssue(issueId)))
+                      && request.resource.data.user_id == request.auth.uid;
+        allow update, delete: if false;
+      }
     }
 
-    // Issues: create-only, and each user can read only their own
-    match /issues/{id} {
-      allow create: if request.auth != null && request.resource.data.user_id == request.auth.uid;
-      allow read: if request.auth != null && resource.data.user_id == request.auth.uid;
+    // ---------- comments (top-level, as written by _addComment) ----------
+    match /comments/{commentId} {
+      allow read:   if (isUser() && ownsIssue(resource.data.issue_id)) || isStaff();
+      allow create: if (isStaff() || (isUser() && ownsIssue(request.resource.data.issue_id)))
+                    && request.resource.data.user_id == request.auth.uid;
+      allow update, delete: if false;
     }
-
-    // Comments: same pattern as issues
-    match /comments/{id} {
-      allow create: if request.auth != null && request.resource.data.user_id == request.auth.uid;
-      allow read: if request.auth != null && resource.data.user_id == request.auth.uid;
-    }
-
-    // Media is not used yet, so it stays closed. Everything not listed above is denied.
   }
 }

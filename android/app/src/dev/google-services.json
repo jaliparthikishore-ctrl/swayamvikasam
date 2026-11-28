@@ -1,0 +1,48 @@
+{
+  "project_info": {
+    "project_number": "936424057087",
+    "project_id": "swayamvikasam-dev",
+    "storage_bucket": "swayamvikasam-dev.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:936424057087:android:b5355844a4ac42bd0d04ca",
+        "android_client_info": {
+          "package_name": "com.example.public_issues_app"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyDC98-Gte1G71wguUHcxjySAwOLF7Q7ocQ"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    },
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:936424057087:android:ff551f5f3ff955210d04ca",
+        "android_client_info": {
+          "package_name": "com.yourcompany.public_issues_app.dev"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyDC98-Gte1G71wguUHcxjySAwOLF7Q7ocQ"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
