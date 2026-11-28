@@ -6,26 +6,51 @@ service cloud.firestore {
     function signedIn() {
       return request.auth != null;
     }
+    function hasProfile() {
+      return signedIn()
+        && exists(/databases/$(database)/documents/users/$(request.auth.uid));
+    }
     function myRole() {
       return get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role;
     }
-    function isUser()  { return signedIn() && myRole() == 'user'; }
-    function isStaff() { return signedIn() && myRole() in ['manager', 'supervisor']; }
+    function isUser()  { return hasProfile() && myRole() == 'user'; }
+    function isStaff() { return hasProfile() && myRole() in ['manager', 'supervisor']; }
+    function isAdmin() { return hasProfile() && myRole() == 'admin'; }
 
     function ownsIssue(issueId) {
-      return get(/databases/$(database)/documents/issues/$(issueId)).data.user_id == request.auth.uid;
+      return exists(/databases/$(database)/documents/issues/$(issueId))
+        && get(/databases/$(database)/documents/issues/$(issueId)).data.user_id == request.auth.uid;
+    }
+
+    // ---------- users (registration, login lookup, roles) ----------
+    match /users/{uid} {
+      allow read: if signedIn();
+
+      // registration: only your own document, and only as a normal user
+      allow create: if signedIn()
+                    && request.auth.uid == uid
+                    && request.resource.data.role == 'user';
+
+      // owner edits own profile but can never change own role; admin manages everyone
+      allow update: if (signedIn() && request.auth.uid == uid
+                        && request.resource.data.role == resource.data.role)
+                    || isAdmin();
+      allow delete: if false;
     }
 
     // ---------- issues ----------
     match /issues/{issueId} {
-      // users: only their own; staff: all; admin: none
-      allow read:   if (isUser() && resource.data.user_id == request.auth.uid) || isStaff();
-      allow create: if isUser() && request.resource.data.user_id == request.auth.uid;
+      allow read: if (isUser() && resource.data.user_id == request.auth.uid)
+                  || isStaff();
 
-      // staff may change only the status fields
+      allow create: if isUser()
+                    && request.resource.data.user_id == request.auth.uid;
+
+      // manager/supervisor can change status etc., but not owner or content
       allow update: if isStaff()
-        && request.resource.data.diff(resource.data).affectedKeys()
-             .hasOnly(['status', 'updated_at', 'updated_by']);
+                    && !request.resource.data.diff(resource.data).affectedKeys()
+                         .hasAny(['user_id', 'title', 'description', 'created_at']);
+
       allow delete: if false;
 
       // ---------- comments (subcollection) ----------
@@ -37,10 +62,24 @@ service cloud.firestore {
       }
     }
 
-    // ---------- comments (top-level, as written by _addComment) ----------
+    // ---------- comments (top-level, what _addComment writes) ----------
     match /comments/{commentId} {
       allow read:   if (isUser() && ownsIssue(resource.data.issue_id)) || isStaff();
       allow create: if (isStaff() || (isUser() && ownsIssue(request.resource.data.issue_id)))
+                    && request.resource.data.user_id == request.auth.uid;
+      allow update, delete: if false;
+    }
+
+    // ---------- dropdown_issues (lists) ----------
+    match /dropdown_issues/{id} {
+      allow read:  if signedIn();
+      allow write: if isAdmin();
+    }
+
+    // ---------- media ----------
+    match /media/{id} {
+      allow read:   if isUser() || isStaff();
+      allow create: if (isUser() || isStaff())
                     && request.resource.data.user_id == request.auth.uid;
       allow update, delete: if false;
     }
