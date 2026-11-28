@@ -9,17 +9,17 @@ import 'screens/issue_list_screen.dart';
 import 'screens/issue_detail_screen.dart';
 import 'screens/add_issue_screen.dart';
 import 'screens/profile_screen.dart';
-import 'screens/comments_screen.dart';
+
 
 void main() async{
   WidgetsFlutterBinding.ensureInitialized();
   await Firebase.initializeApp(
     options: DefaultFirebaseOptions.currentPlatform,
   );
-  runApp(PublicIssuesApp());
+  runApp(MyApp());
 }
 
-class PublicIssuesApp extends StatelessWidget {
+class MyApp extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
@@ -34,7 +34,7 @@ class PublicIssuesApp extends StatelessWidget {
         '/issueDetail': (context) => IssueDetailScreen(),
         '/addIssue': (context) => AddIssueScreen(),
         '/profile': (context) => ProfileScreen(),
-        '/comments': (context) => CommentsScreen(),
+
       },
     );
   }

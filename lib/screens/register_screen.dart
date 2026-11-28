@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'dart:math' as math;
 
 class RegisterScreen extends StatefulWidget {
@@ -21,57 +22,104 @@ class _RegisterScreenState extends State<RegisterScreen> {
   bool _otpSent = false;
   String _message = "";
   bool _otpVerified = false;
+  ConfirmationResult? _webConfirmation;
+  bool _sending = false;
 
   Future<void> _sendOtp() async {
     if (_phoneController.text.length < 10) {
       setState(() => _message = "Mobile number is incorrect. Please enter 10 digits.");
       return;
     }
+    if (_sending) return; // ignore double taps (a common cause of the reCAPTCHA error)
+    _sending = true;
 
-    await FirebaseAuth.instance.verifyPhoneNumber(
-      phoneNumber: "+91${_phoneController.text}",
-      verificationCompleted: (PhoneAuthCredential credential) async {
-        await FirebaseAuth.instance.signInWithCredential(credential);
+    final phone = "+91${_phoneController.text.trim()}";
+
+    try {
+      if (kIsWeb) {
+        // Web: reCAPTCHA is handled automatically
+        _webConfirmation = await FirebaseAuth.instance.signInWithPhoneNumber(phone);
+        if (!mounted) return;
         setState(() {
-          _otpVerified = true;
-          _message = "OTP Auto Verified Successfully";
-        });
-      },
-      verificationFailed: (FirebaseAuthException e) {
-        setState(() => _message = "Verification failed: ${e.code} ${e.message}");
-      },
-      codeSent: (String verificationId, int? resendToken) {
-        setState(() {
-          _verificationId = verificationId;
           _otpSent = true;
           _message = "OTP sent to your mobile. Please check and verify.";
         });
-      },
-      codeAutoRetrievalTimeout: (String verificationId) {
-        _verificationId = verificationId;
-      },
-    );
+      } else {
+        // Android / iOS: your existing flow, unchanged
+        await FirebaseAuth.instance.verifyPhoneNumber(
+          phoneNumber: phone,
+          verificationCompleted: (PhoneAuthCredential credential) async {
+            await FirebaseAuth.instance.signInWithCredential(credential);
+            if (!mounted) return;
+            setState(() {
+              _otpVerified = true;
+              _message = "OTP Auto Verified Successfully";
+            });
+          },
+          verificationFailed: (FirebaseAuthException e) {
+            if (!mounted) return;
+            setState(() => _message = "Verification failed: ${e.code} ${e.message}");
+          },
+          codeSent: (String verificationId, int? resendToken) {
+            if (!mounted) return;
+            setState(() {
+              _verificationId = verificationId;
+              _otpSent = true;
+              _message = "OTP sent to your mobile. Please check and verify.";
+            });
+          },
+          codeAutoRetrievalTimeout: (String verificationId) {
+            _verificationId = verificationId;
+          },
+        );
+      }
+    } on FirebaseAuthException catch (e) {
+      if (!mounted) return;
+      setState(() => _message = "Verification failed: ${e.code} ${e.message}");
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => _message = "Could not send OTP. Please try again.");
+    } finally {
+      _sending = false;
+    }
   }
 
   Future<void> _verifyOtp() async {
-    if (_verificationId != null && _otpController.text.length == 6) {
-      try {
-        PhoneAuthCredential credential = PhoneAuthProvider.credential(
+    if (_otpController.text.length != 6) {
+      setState(() => _message = "Please enter a valid 6-digit OTP.");
+      return;
+    }
+
+    try {
+      if (kIsWeb) {
+        if (_webConfirmation == null) {
+          setState(() => _message = "Please request an OTP first.");
+          return;
+        }
+        await _webConfirmation!.confirm(_otpController.text.trim());
+      } else {
+        if (_verificationId == null) {
+          setState(() => _message = "Please request an OTP first.");
+          return;
+        }
+        final credential = PhoneAuthProvider.credential(
           verificationId: _verificationId!,
-          smsCode: _otpController.text,
+          smsCode: _otpController.text.trim(),
         );
         await FirebaseAuth.instance.signInWithCredential(credential);
-
-        setState(() {
-          _otpVerified = true;
-          _message = "OTP Verified Successfully";
-        });
-
-      } catch (e) {
-        setState(() => _message = "Registration failed. Please try again.");
       }
-    } else {
-      setState(() => _message = "Please enter a valid 6-digit OTP.");
+
+      if (!mounted) return;
+      setState(() {
+        _otpVerified = true;
+        _message = "OTP Verified Successfully";
+      });
+    } on FirebaseAuthException catch (e) {
+      if (!mounted) return;
+      setState(() => _message = "Verification failed: ${e.code}");
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => _message = "Registration failed. Please try again.");
     }
   }
 
@@ -99,9 +147,9 @@ class _RegisterScreenState extends State<RegisterScreen> {
         'email': _emailController.text.isNotEmpty ? _emailController.text : null,
         'district': _districtController.text,
         'mandal': _mandalController.text,
-        'village|city': _villageController.text,
+        'village': _villageController.text,
         'user_id': userId,
-        'role' : 'User',
+        'role' : 'user',
         'created_at': Timestamp.now(),
         'last_login': Timestamp.now(),
       });

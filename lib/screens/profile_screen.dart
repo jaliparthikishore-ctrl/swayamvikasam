@@ -58,7 +58,7 @@ class ProfileScreen extends StatelessWidget {
             final email = FirebaseAuth.instance.currentUser?.email ?? data?['email'] ?? 'N/A';
             final district = data?['district'] ?? 'N/A';
             final mandal = data?['mandal'] ?? 'N/A';
-            final village = data?['village|city'] ?? 'N/A';
+            final village = data?['village'] ?? 'N/A';
 
             return SingleChildScrollView(
               child: Column(
@@ -95,7 +95,7 @@ class ProfileScreen extends StatelessWidget {
                           const Divider(),
                           _buildProfileRow("Mandal", mandal),
                           const Divider(),
-                          _buildProfileRow("Village|City", village),
+                          _buildProfileRow("Village", village),
                         ],
                       ),
                     ),

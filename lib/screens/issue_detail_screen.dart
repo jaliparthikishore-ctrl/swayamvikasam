@@ -35,12 +35,10 @@ class _IssueDetailScreenState
         .doc(issueId)
         .collection('comments')
         .add({
-      'issue_Id': issueId,
+      'issue_id': issueId,
       'user_id': userId,
-      'comment_text':
-      _commentController.text.trim(),
-      'created_at':
-      FieldValue.serverTimestamp(),
+      'comment_text': _commentController.text.trim(),
+      'created_at': FieldValue.serverTimestamp(),
     });
 
     _commentController.clear();

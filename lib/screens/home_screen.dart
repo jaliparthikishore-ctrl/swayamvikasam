@@ -65,7 +65,7 @@ class HomeScreen extends StatelessWidget {
               ],
             ),
 
-            const SizedBox(height: 20),
+            const SizedBox(height: 40),
             // Added Image below the highlighted section
             Center(
               child: Transform.rotate(
